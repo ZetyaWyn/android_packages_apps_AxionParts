@@ -1673,7 +1673,11 @@ private fun fetchPifFromGoogle(
             if (specificDevice.isNotEmpty()) {
                 listOfNotNull(discoveredByDevice[specificDevice])
             } else if (selectedSeries == PixelSeries.ALL) {
-                discoveredByDevice.values.toList()
+                val romSdk = android.os.Build.VERSION.SDK_INT
+                val compatible = discoveredByDevice.values.filter { (model, _, dev) ->
+                    (resolveInitialSdkForDevice(dev, model).toIntOrNull() ?: 32) <= romSdk
+                }
+                compatible.ifEmpty { discoveredByDevice.values.toList() }
             } else {
                 selectedSeries.devices.mapNotNull { discoveredByDevice[it] }
             }
@@ -1711,7 +1715,9 @@ private fun fetchPifFromGoogle(
             }
         }
 
-        val initialSdkInt = resolveInitialSdkForDevice(build.device, build.model)
+        val rawInitialSdk = resolveInitialSdkForDevice(build.device, build.model).toIntOrNull() ?: 32
+        val romSdk = android.os.Build.VERSION.SDK_INT
+        val initialSdkInt = if (romSdk > 0) minOf(rawInitialSdk, romSdk).toString() else rawInitialSdk.toString()
         val releaseDate = fetchFactoryImageReleaseDate(build.factoryImageUrl) ?: build.buildDate()
         val expiryDate = if (build.isCanary && releaseDate != null) {
             releaseDate.plusDays(CANARY_EXPIRY_DAYS)
